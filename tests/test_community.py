@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
@@ -15,6 +16,7 @@ from community import _distance_miles
 from config import Config
 from extensions import db
 from models import Contact, Pet, Report, ReportComment, ReportPet, User
+from PIL import Image, PngImagePlugin
 from signing_clock import use_stable_signing_clock
 
 
@@ -106,6 +108,19 @@ class CommunityTests(unittest.TestCase):
         values.update(changes)
         return self.post(self.owner, self.post_url + "/share", values)
 
+    def publication_values(self, **changes):
+        form = self.owner.get("/reports/new")
+        submission = re.search(rb'name="submission" value="([^"]+)"', form.data)
+        self.assertIsNotNone(submission)
+        values = {
+            "submission": submission.group(1).decode(),
+            "pet_ids": str(self.pet_id),
+            "last_seen_location": "North Park",
+            "latitude": "33.21",
+            "longitude": "-97.13",
+        }
+        return {**values, **changes}
+
     def search(self, client=None, **changes):
         values = dict(latitude="33.21", longitude="-97.13", radius="10")
         values.update(changes)
@@ -132,6 +147,126 @@ class CommunityTests(unittest.TestCase):
             self.neighbor.get(f"/reports/{self.report_id}").status_code, 404
         )
         self.assertEqual(self.neighbor.get(f"/pets/{self.pet_id}").status_code, 404)
+
+    def test_publish_once_and_share_a_public_link_and_safe_photo(self):
+        metadata = PngImagePlugin.PngInfo()
+        metadata.add_text("Location", "PRIVATE GPS DATA")
+        with Image.new("RGB", (960, 640), "blue") as upload:
+            upload.save(
+                Path(self.app.config["UPLOAD_FOLDER"]) / "luna.png", pnginfo=metadata
+            )
+        values = self.publication_values(
+            community_description="Blue collar.", notes="PRIVATE REPORT NOTES"
+        )
+        response = self.post(self.owner, "/reports/new", values)
+        self.assertEqual(response.status_code, 302)
+        report_path = response.location
+        report_id = int(report_path.rsplit("/", 1)[-1])
+        self.assertEqual(
+            self.post(self.owner, "/reports/new", values).location, report_path
+        )
+        with self.app.app_context():
+            report = db.session.get(Report, report_id)
+            self.assertEqual(Report.query.count(), 2)
+            self.assertEqual([event.to_status for event in report.status_events], ["open"])
+            self.assertFalse(db.session.get(Report, self.report_id).is_shared)
+            public_path = f"/community/public/{report.public_token}"
+        owner_page = self.owner.get(report_path)
+        self.assertIn(public_path.encode(), owner_page.data)
+        self.assertIn(b"Copy public link", owner_page.data)
+        self.assertIn(b"Blue collar.", self.search().data)
+        response = self.post(
+            self.neighbor,
+            f"/community/reports/{report_id}/comments",
+            {"display_name": "Neighbor", "body": "Signed-in comment only"},
+        )
+        self.assertEqual(response.status_code, 302)
+        page = self.guest.get(public_path)
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(page.cache_control.no_store)
+        self.assertIn(b"North Park", page.data)
+        self.assertIn(b"Luna", page.data)
+        for private in (
+            b"private-owner@example.com",
+            b"PRIVATE REPORT NOTES",
+            b"PRIVATE PET NOTES",
+            b"uploads/luna.png",
+            b"33.21",
+            b"Signed-in comment only",
+        ):
+            self.assertNotIn(private, page.data)
+
+        photo_path = f"{public_path}/photos/{self.pet_id}"
+        photo = self.guest.get(photo_path)
+        self.assertEqual(photo.status_code, 200)
+        self.assertTrue(photo.cache_control.no_store)
+        with Image.open(BytesIO(photo.data)) as image:
+            self.assertEqual(image.size, (960, 640))
+            self.assertFalse(image.getexif())
+        self.assertNotIn(b"PRIVATE GPS DATA", photo.data)
+        self.assertEqual(self.guest.get(f"{public_path}/photos/999999").status_code, 404)
+        self.assertNotEqual(self.guest.get("/static/uploads/luna.png").status_code, 200)
+
+        thumbnail_path = f"/community/reports/{report_id}/thumbnails/{self.pet_id}"
+        thumbnail = self.neighbor.get(thumbnail_path)
+        self.assertEqual(thumbnail.status_code, 200)
+        with Image.open(BytesIO(thumbnail.data)) as image:
+            self.assertEqual(image.size, (640, 427))
+        self.assertEqual(self.guest.get(thumbnail_path).status_code, 302)
+
+        for status in ("found", "closed"):
+            self.post(self.owner, f"{report_path}/status", {"status": status})
+            self.assertEqual(self.guest.get(public_path).status_code, 404)
+            self.assertEqual(self.guest.get(photo_path).status_code, 404)
+            self.assertNotIn(b"Blue collar.", self.search().data)
+            self.post(self.owner, f"{report_path}/status", {"status": "open"})
+        self.post(self.owner, f"/community/reports/{report_id}/unshare")
+        self.assertEqual(self.guest.get(public_path).status_code, 404)
+        self.assertEqual(self.guest.get(photo_path).status_code, 404)
+        self.assertEqual(self.neighbor.get(thumbnail_path).status_code, 404)
+        self.assertEqual(self.post(self.owner, "/reports/new", values).location, report_path)
+        self.assertEqual(self.guest.get(public_path).status_code, 404)
+
+    def test_older_shared_report_requires_owner_to_enable_public_link(self):
+        self.assertEqual(self.share().status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Report, self.report_id).public_token)
+        self.assertEqual(
+            self.post(self.neighbor, self.post_url + "/share", {"public_link": "yes"}).status_code,
+            404,
+        )
+        self.assertEqual(self.share(public_link="yes").status_code, 302)
+        with self.app.app_context():
+            token = db.session.get(Report, self.report_id).public_token
+        self.assertIsNotNone(token)
+        self.assertEqual(self.guest.get(f"/community/public/{token}").status_code, 200)
+
+    def test_publish_request_and_nearby_partial_support_progressive_updates(self):
+        values = self.publication_values()
+        form = self.owner.get("/reports/new")
+        values["csrf_token"] = re.search(rb'name="csrf_token" value="([^"]+)"', form.data)[1].decode()
+        headers = {"Accept": "application/json"}
+        invalid = self.owner.post(
+            "/reports/new", data={**values, "latitude": ""}, headers=headers
+        )
+        self.assertEqual(invalid.status_code, 422)
+        self.assertIn("location", invalid.json["errors"])
+        self.assertEqual(invalid.json["submission"], values["submission"])
+        response = self.owner.post("/reports/new", data=values, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json["destination"].startswith("/reports/"))
+        replay = self.owner.post("/reports/new", data=values, headers=headers)
+        self.assertEqual(replay.json, response.json)
+        results = self.neighbor.get(
+            "/community",
+            query_string={"latitude": 33.21, "longitude": -97.13, "species": "Dog"},
+            headers={"X-Pet-Finder-Partial": "nearby"},
+        )
+        self.assertEqual(results.status_code, 200)
+        self.assertIn("X-Pet-Finder-Partial", results.vary)
+        self.assertIn(b"data-nearby-content", results.data)
+        self.assertIn(b"Luna", results.data)
+        self.assertNotIn(b"<!doctype html>", results.data)
 
     def test_only_selected_public_fields_are_shown_and_escaped(self):
         self.share(community_description="<script>alert('x')</script>")
@@ -201,11 +336,11 @@ class CommunityTests(unittest.TestCase):
                 db.session.add(ReportPet(report_id=report.id, pet_id=pet.id))
             db.session.commit()
         first = self.search().get_data(as_text=True)
-        self.assertEqual(first.count('class="community-post"'), 10)
+        self.assertEqual(first.count("data-report-card"), 10)
         self.assertLess(first.index("Luna"), first.index("FeedPet0"))
         self.assertIn("Load more reports", first)
         second = self.search(page="2").get_data(as_text=True)
-        self.assertEqual(second.count('class="community-post"'), 13)
+        self.assertEqual(second.count("data-report-card"), 13)
         self.assertNotIn("Load more reports", second)
 
     def test_public_search_species_filter_and_comment_count(self):
@@ -358,7 +493,7 @@ class CommunityTests(unittest.TestCase):
         response = self.post(
             self.owner,
             "/reports/new",
-            {"pet_ids": str(self.pet_id), "last_seen_location": "Park"},
+            self.publication_values(last_seen_location="Park"),
         )
         self.assertEqual(response.status_code, 302)
         report_id = int(response.location.rsplit("/", 1)[-1])
@@ -442,7 +577,7 @@ class CommunityDemoTests(unittest.TestCase):
             session["_fresh"] = True
         values = dict(latitude=33.21, longitude=-97.13, radius=5)
         page = client.get("/community", query_string=values).get_data(as_text=True)
-        self.assertEqual(page.count('class="community-post"'), 10)
+        self.assertEqual(page.count("data-report-card"), 10)
         self.assertIn("Load more reports", page)
         self.assertNotIn("Finn", page)  # found
         self.assertNotIn("Nori", page)  # closed
@@ -451,7 +586,7 @@ class CommunityDemoTests(unittest.TestCase):
         page = client.get("/community", query_string=dict(values, page=2)).get_data(
             as_text=True
         )
-        self.assertEqual(page.count('class="community-post"'), 17)
+        self.assertEqual(page.count("data-report-card"), 17)
         self.assertIn("Willow, Fern", page)
         self.assertIn("Pip &amp; Squeak", page)
         self.assertNotIn("Private demo", page)

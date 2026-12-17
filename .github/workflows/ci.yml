@@ -465,6 +465,7 @@ jobs:
                   check_page("report-filing-populated", "/reports/new", report_date, report_heading,
                              last_seen_at="2024-10-15T14:30")
                   report = submit("#last_seen_location", {"last_seen_location": "Fictional park",
+                                                        "latitude": "33.21", "longitude": "-97.13",
                                                         "notes": "Fictional CI missing-pet report."},
                                   r"/reports/\d+", pick_pet=True)
                   check_page("report-detail", report, "select#report-status")

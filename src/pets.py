@@ -210,6 +210,7 @@ def list_pets():
 @pets_bp.route("/new", methods=["GET", "POST"])
 @login_required
 def new_pet():
+    for_report = request.args.get("for_report") == "1"
     errors = {}
     values = dict(BLANK_PET_VALUES)
 
@@ -232,6 +233,8 @@ def new_pet():
             db.session.add(pet)
             db.session.commit()
             flash(f"{pet.name} was added.", "success")
+            if for_report:
+                return redirect(url_for("reports.new_report", pet_id=pet.id))
             return redirect(url_for("pets.view_pet", pet_id=pet.id))
 
     return render_template(
@@ -242,7 +245,7 @@ def new_pet():
         sex_choices=Pet.SEX_CHOICES,
         microchip_choices=Pet.MICROCHIP_CHOICES,
         pet=None,
-        form_action=url_for("pets.new_pet"),
+        form_action=url_for("pets.new_pet", for_report=1 if for_report else None),
     )
 
 

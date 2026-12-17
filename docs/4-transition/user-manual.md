@@ -35,10 +35,10 @@ The navigation provides **Nearby**, **My Pets**, **Reports**, **Contacts**, and
 screens. Messages above the page explain completed actions or errors. A submitted form
 with invalid information stays open and shows the fields to correct.
 
-In **Settings**, **Dark theme**, **Larger text**, and **Search radius** are saved in the
-current browser and do not follow you to another device. **Display name** is saved to
-your account and appears on your community posts and comments. Printed flyers always
-use their standard light layout.
+In **Settings**, theme, text size, contrast, motion, and search radius are saved in
+the current browser. Choose **Reset preferences** to return to the defaults.
+**Display name** is saved to your account and appears on your community posts and
+comments. Printed flyers always use their standard light layout.
 
 ## 3. Maintain pet profiles
 
@@ -70,15 +70,22 @@ one digit and use 7-30 characters from digits, spaces, parentheses, `+`, `-`, or
 Punctuation-only entries such as `-------` are rejected. At least one of phone or email
 must be present.
 
-## 5. File a missing-pet report
+## 5. Publish a missing-pet report
 
-1. Open **Reports**, then **File a report**. You can also choose **Report missing** on
-   a pet's page, which selects that pet for you.
-2. Select one or more of your pets. If you have none, Pet Finder takes you to the
-   add-pet form first.
-3. Enter the required last-seen location, using no more than 255 characters.
-4. Optionally enter the last-seen date and time and any notes.
-5. Choose **File report**. The new report opens with status **Open**.
+1. Choose **Report missing pet** on **Nearby** or **Reports**. On a pet's page,
+   choose **Report missing** to start with that pet selected.
+2. Select one or more pets. Pet Finder selects your only saved pet automatically
+   and helps you add one if needed.
+3. Enter the general last-seen area and mark the spot on the map. Optionally enter a
+   last-seen time, public description, or private notes.
+4. Choose **Publish report**. The report appears in matching **Nearby** results and
+   opens with status **Open**.
+5. Choose **Copy public link** to share the report with neighbors, groomers, pet
+   daycares, or anyone else. They can open the link without an account. The page
+   shows the general area, pet details, and the details you entered for sharing.
+
+If a required detail is missing, follow the links in the error summary to the
+fields to fix. The form keeps your entries so you can continue where you left off.
 
 Enter the last-seen time in your browser's local timezone. Pet Finder uses the offset
 for the selected date, including daylight-saving rules, converts the value to UTC,
@@ -88,6 +95,8 @@ unknown.
 
 The report detail page lists its pets, last-seen information, full notes, filing time,
 current status, history, and output links. The Reports list shows only your reports.
+Choose **Stop sharing** or mark the pet **Found** to take the report offline.
+For a report created before Sprint 4, use its sharing form to enable a public link.
 
 ## 6. Update status and read history
 

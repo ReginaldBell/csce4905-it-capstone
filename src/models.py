@@ -197,6 +197,7 @@ class Report(db.Model):
     community_area = db.Column(db.String(120))
     community_description = db.Column(db.Text)
     shared_at = db.Column(db.DateTime)
+    public_token = db.Column(db.String(32), unique=True, index=True)
 
     report_pets = db.relationship(
         "ReportPet", backref="report", cascade="all, delete-orphan", lazy=True

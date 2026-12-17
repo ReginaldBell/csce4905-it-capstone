@@ -1,16 +1,52 @@
-<p class="hint">{{ report.owner.display_name or 'Pet owner' }} · {{ report.shared_at.strftime('%b %d, %Y') if report.shared_at else '' }}</p>
-<h2>{{ report.pets | map(attribute='name') | join(', ') }}</h2>
-<div class="community-photos">
-{% for pet in report.pets %}
-  <div>
-    {% if pet.photo_path and (report.status == 'open' or report.owner_id == current_user.id) %}
-    <img class="community-photo" src="{{ url_for('static', filename=pet.photo_path) }}" alt="Photo of {{ pet.name }}" loading="lazy">
-    {% elif pet.photo_path %}<p class="hint">Photo unavailable because this report is resolved.</p>{% else %}<p class="hint">No photo for {{ pet.name }}</p>{% endif %}
-    <p>{{ pet.name }}: {{ pet.species }}{% if pet.breed %}, {{ pet.breed }}{% endif %}</p>
+{% from '_icons.html' import icon %}
+<article class="community-post report-overview{% if public_page %} public-report{% endif %}">
+  <div class="report-overview-details">
+    <span class="status-badge status-{{ report.status }}">{{ 'Missing' if report.status == 'open' else report.status | capitalize }}</span>
+    <h1>{{ report.pets | map(attribute='name') | join(', ') }}</h1>
+    {% if not public_page %}
+    <p class="report-overview-author hint">{{ report.owner.display_name or 'Pet owner' }}{% if report.shared_at %} · {{ report.shared_at.strftime('%b %d, %Y') }}{% endif %}</p>
+    {% endif %}
+    <dl class="report-overview-facts">
+      <div>
+        <dt>Last seen near</dt>
+        <dd>{{ report.community_area }}</dd>
+      </div>
+      {% if report.last_seen_at %}
+      <div>
+        <dt>Last seen time</dt>
+        <dd><time datetime="{{ report.last_seen_at.isoformat() }}Z">{{ report.last_seen_at.strftime('%b %d, %Y · %H:%M') }} UTC</time></dd>
+      </div>
+      {% endif %}
+    </dl>
+    {% if report.community_description %}<p class="community-text">{{ report.community_description }}</p>{% endif %}
+    {% if public_page %}
+      {% set sightings_url = url_for('community.view_post', report_id=report.id, _anchor='comments') %}
+      {% if current_user.is_authenticated %}
+      <a class="btn" href="{{ sightings_url }}">Share a sighting</a>
+      {% else %}
+      <a class="btn" href="{{ url_for('auth.login', next=sightings_url) }}">Sign in to share a sighting</a>
+      {% endif %}
+    {% elif report.owner_id == current_user.id %}
+      <a class="btn btn-secondary" href="{{ url_for('reports.view_report', report_id=report.id) }}">Manage your report</a>
+    {% endif %}
   </div>
-{% endfor %}
-</div>
-<p><strong>Last seen near:</strong> {{ report.community_area }}</p>
-{% if report.last_seen_at %}<p><strong>Last seen time:</strong> {{ report.last_seen_at.strftime('%Y-%m-%d %H:%M') }} UTC</p>{% endif %}
-<p class="community-text">{{ report.community_description }}</p>
-<p><span class="status-badge status-{{ report.status }}">{{ report.status }}</span></p>
+  <div class="report-overview-photos">
+    {% for pet in report.pets %}
+    <figure class="report-photo">
+      <div class="report-photo-frame">
+        {% if pet.photo_path and public_page %}
+        <img src="{{ url_for('community.public_photo', token=report.public_token, pet_id=pet.id) }}" alt="Photo of {{ pet.name }}"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">
+        {% elif pet.photo_path and (report.status == 'open' or report.owner_id == current_user.id) %}
+        <img src="{{ url_for('static', filename=pet.photo_path) }}" alt="Photo of {{ pet.name }}" loading="lazy" decoding="async">
+        {% else %}
+        <div class="report-card-no-photo">
+          {{ icon('paw', 30) }}
+          <span>{{ 'Photo unavailable because this report is resolved.' if pet.photo_path else 'No photo for ' ~ pet.name }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <figcaption>{% if report.pets | length > 1 %}<strong>{{ pet.name }}</strong> · {% endif %}{{ pet.species }}{% if pet.breed %} · {{ pet.breed }}{% endif %}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</article>

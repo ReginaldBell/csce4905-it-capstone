@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% from '_forms.html' import describe, field_error, form_error %}
 {% block title %}Share a report — Pet Finder{% endblock %}
-{% block styles %}{% include 'community/_map_styles.html' %}{% endblock %}
 {% block content %}
 <h1>{{ 'Edit community post' if report.is_shared else 'Share with the community' }}</h1>
-<p>Share {{ report.pets | map(attribute='name') | join(', ') }} with signed-in neighbors. Your private report notes and account email are not included.</p>
+<p>Share {{ report.pets | map(attribute='name') | join(', ') }} in Nearby{% if report.public_token %} and with anyone who has the public link{% endif %}. Your private notes and email stay private.</p>
 <form method="post" class="community-share" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {{ form_error(errors) }}
@@ -20,13 +19,16 @@
     {{ field_error(errors, 'community_area') }}
   </div>
   <div class="form-group">
-    <label for="community-description">Public description</label>
-    <textarea id="community-description" name="community_description" maxlength="1000" rows="4" required{{ describe(errors, 'community_description') }}>{{ values.community_description }}</textarea>
+    <label for="community-description">Public description{% if report.public_token %} (optional){% endif %}</label>
+    <textarea id="community-description" name="community_description" maxlength="1000" rows="4"{% if not report.public_token %} required{% endif %}{{ describe(errors, 'community_description') }}>{{ values.community_description }}</textarea>
     {{ field_error(errors, 'community_description') }}
   </div>
   <h2>Where was the pet last seen?</h2>
   {% set location_help = 'Click the map to mark the last-seen spot. Use your device location only if you are at that spot. This point is used to find nearby reports; the post displays your general area.' %}
   {% include 'community/_location.html' %}
+  {% if not report.public_token %}
+  <p><label class="checkbox-label"><input type="checkbox" name="public_link" value="yes"{% if values.get('public_link') == 'yes' %} checked{% endif %}> Create a public link anyone can open without an account.</label></p>
+  {% endif %}
   <p><label class="checkbox-label"><input type="checkbox" name="confirm_sharing" value="yes" {% if values.get('confirm_sharing') == 'yes' %}checked{% endif %}{{ describe(errors, 'confirm_sharing') }}> Share these pet photos, basic pet details, last-seen time, area, and public description.</label></p>
   {{ field_error(errors, 'confirm_sharing') }}
   <div class="form-actions">

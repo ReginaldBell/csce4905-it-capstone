@@ -1,33 +1,37 @@
 """Shared missing-pet reports, nearby browsing, and comments."""
 
 from datetime import datetime
-from math import asin, cos, isfinite, radians, sin, sqrt
+from io import BytesIO
+from math import asin, cos, radians, sin, sqrt
+from pathlib import Path, PurePosixPath
+from uuid import uuid4
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
 from flask_login import current_user, login_required
-from sqlalchemy import or_
+from PIL import Image, ImageOps
+from sqlalchemy import func, or_
+from sqlalchemy.orm import joinedload, selectinload
 
 from extensions import db
-from models import Report, ReportComment
+from models import Report, ReportComment, ReportPet
 from pets import SPECIES_CHOICES
+from report_sharing import AREA_LIMIT, DESCRIPTION_LIMIT, coordinates
 from reports import _get_owned_report_or_404
 
 community_bp = Blueprint("community", __name__, url_prefix="/community")
 RADIUS_CHOICES = (5, 10, 25, 50)
 PAGE_SIZE = 10
-
-
-def _coordinates(form):
-    try:
-        latitude = float(form.get("latitude", ""))
-        longitude = float(form.get("longitude", ""))
-    except (TypeError, ValueError):
-        raise ValueError("Choose a location on the map or use your current location.")
-    if not (isfinite(latitude) and isfinite(longitude)):
-        raise ValueError("Choose a valid location.")
-    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
-        raise ValueError("Choose a valid location.")
-    return latitude, longitude
 
 
 def _distance_miles(lat1, lon1, lat2, lon2):
@@ -40,6 +44,15 @@ def _distance_miles(lat1, lon1, lat2, lon2):
 
 def _shared_report_or_404(report_id):
     report = Report.query.filter_by(id=report_id, is_shared=True).first()
+    if report is None or not report.pets:
+        abort(404)
+    return report
+
+
+def _public_report_or_404(token):
+    report = Report.query.filter_by(
+        public_token=token, is_shared=True, status="open"
+    ).first()
     if report is None or not report.pets:
         abort(404)
     return report
@@ -77,7 +90,7 @@ def feed():
     searched = bool(request.args)
     if searched:
         try:
-            latitude, longitude = _coordinates(request.args)
+            latitude, longitude = coordinates(request.args)
         except ValueError as error:
             errors["location"] = str(error)
         try:
@@ -103,6 +116,10 @@ def feed():
                     Report.latitude.isnot(None),
                     Report.longitude.isnot(None),
                     Report.report_pets.any(),
+                )
+                .options(
+                    joinedload(Report.owner),
+                    selectinload(Report.report_pets).joinedload(ReportPet.pet),
                 )
                 .order_by(Report.shared_at.desc(), Report.id.desc())
                 .all()
@@ -130,9 +147,17 @@ def feed():
             match_count = len(matches)
             posts = matches[:end]
             has_more = len(matches) > end
-    return render_template(
-        "community/feed.html",
-        retained_comments=_retained_comments(current_user.id),
+            if posts:
+                report_ids = [post["report"].id for post in posts]
+                comment_counts = dict(
+                    db.session.query(ReportComment.report_id, func.count())
+                    .filter(ReportComment.report_id.in_(report_ids))
+                    .group_by(ReportComment.report_id)
+                    .all()
+                )
+                for post in posts:
+                    post["comment_count"] = comment_counts.get(post["report"].id, 0)
+    context = dict(
         posts=posts,
         values=values,
         errors=errors,
@@ -143,6 +168,18 @@ def feed():
         species_choices=SPECIES_CHOICES,
         match_count=match_count,
     )
+    if request.headers.get("X-Pet-Finder-Partial") == "nearby":
+        response = make_response(render_template("community/_results.html", partial=True, **context))
+    else:
+        response = make_response(
+            render_template(
+                "community/feed.html",
+                retained_comments=_retained_comments(current_user.id),
+                **context,
+            )
+        )
+    response.vary.add("X-Pet-Finder-Partial")
+    return response
 
 
 @community_bp.route("/reports/<int:report_id>/share", methods=["GET", "POST"])
@@ -165,16 +202,19 @@ def share_report(report_id):
         name_error = _name_error(name)
         if name_error:
             errors["display_name"] = name_error
-        if not area or len(area) > 120:
+        if not area or len(area) > AREA_LIMIT:
             errors["community_area"] = (
                 "Enter a general area between 1 and 120 characters."
             )
-        if not description or len(description) > 1000:
+        public_link = report.public_token or request.form.get("public_link") == "yes"
+        if len(description) > DESCRIPTION_LIMIT or (
+            not description and not report.public_token
+        ):
             errors["community_description"] = (
                 "Enter a description between 1 and 1,000 characters."
             )
         try:
-            latitude, longitude = _coordinates(request.form)
+            latitude, longitude = coordinates(request.form)
         except ValueError as error:
             errors["location"] = str(error)
         if request.form.get("confirm_sharing") != "yes":
@@ -187,9 +227,14 @@ def share_report(report_id):
             report.community_area = area
             report.community_description = description
             report.is_shared = True
+            if public_link and report.public_token is None:
+                report.public_token = uuid4().hex
             if report.shared_at is None:
                 report.shared_at = datetime.utcnow()
             db.session.commit()
+            if report.public_token:
+                flash("Your missing pet report is published.", "success")
+                return redirect(url_for("reports.view_report", report_id=report.id))
             flash("Your report is shared with the community.", "success")
             return redirect(url_for("community.view_post", report_id=report.id))
     return render_template(
@@ -214,6 +259,58 @@ def view_post(report_id):
     return render_template(
         "community/detail.html", report=report, errors={}, comment_values={}
     )
+
+
+@community_bp.get("/public/<token>")
+def public_report(token):
+    report = _public_report_or_404(token)
+    response = make_response(render_template("community/public.html", report=report))
+    response.cache_control.no_store = True
+    return response
+
+
+@community_bp.get("/public/<token>/photos/<int:pet_id>")
+def public_photo(token, pet_id):
+    return _report_photo(_public_report_or_404(token), pet_id, 1600)
+
+
+@community_bp.get("/reports/<int:report_id>/thumbnails/<int:pet_id>")
+@login_required
+def report_thumbnail(report_id, pet_id):
+    report = _shared_report_or_404(report_id)
+    if report.status != "open":
+        abort(404)
+    return _report_photo(report, pet_id, 640)
+
+
+def _report_photo(report, pet_id, max_size):
+    pet = next((pet for pet in report.pets if pet.id == pet_id), None)
+    if pet is None or pet.owner_id != report.owner_id or not pet.photo_path:
+        abort(404)
+    parts = PurePosixPath(pet.photo_path).parts
+    if len(parts) != 2 or parts[0] != "uploads":
+        abort(404)
+    uploads = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    source = (uploads / parts[1]).resolve()
+    if source.parent != uploads:
+        abort(404)
+    photo = BytesIO()
+    try:
+        with Image.open(source, formats=("JPEG", "PNG")) as upload:
+            if upload.width * upload.height > 50_000_000:
+                abort(404)
+            upload.thumbnail((max_size, max_size))
+            oriented = ImageOps.exif_transpose(upload).convert("RGB")
+            # A new image carries the pixels without the original EXIF or text metadata.
+            clean = Image.new("RGB", oriented.size)
+            clean.paste(oriented)
+            clean.save(photo, format="JPEG", quality=85)
+    except (OSError, Image.DecompressionBombError):
+        abort(404)
+    photo.seek(0)
+    response = send_file(photo, mimetype="image/jpeg", conditional=False)
+    response.cache_control.no_store = True
+    return response
 
 
 @community_bp.route("/reports/<int:report_id>/comments", methods=["POST"])

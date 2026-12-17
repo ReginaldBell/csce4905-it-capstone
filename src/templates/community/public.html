@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Missing: {{ report.pets | map(attribute='name') | join(', ') }} — Pet Finder{% endblock %}
+{% block content %}
+{% set public_page = true %}
+{% include 'community/_report.html' %}
+{% endblock %}

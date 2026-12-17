@@ -25,6 +25,7 @@ def upgrade_community():
             "community_area": "VARCHAR(120)",
             "community_description": "TEXT",
             "shared_at": "TIMESTAMP",
+            "public_token": "VARCHAR(32)",
         },
     }
     # These table, column, and type names are constants, never form input.
@@ -38,6 +39,13 @@ def upgrade_community():
                     connection.execute(
                         text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
                     )
+        if inspector.has_table("reports"):
+            connection.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_reports_public_token "
+                    "ON reports (public_token)"
+                )
+            )
     db.create_all()
 
 

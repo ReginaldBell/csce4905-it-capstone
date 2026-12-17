@@ -1,14 +1,31 @@
 {% extends "base.html" %}
-{% from '_forms.html' import describe, field_error %}
-{% block title %}File a Report — Pet Finder{% endblock %}
+{% from '_forms.html' import describe, report_field_error %}
+{% block title %}Report a Missing Pet — Pet Finder{% endblock %}
 {% block content %}
 <h1>File a missing pet report</h1>
 
-<form class="stacked-form" method="post" action="{{ form_action }}" novalidate>
+<form class="stacked-form report-publish-form" method="post" action="{{ form_action }}" data-report-form novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="submission" value="{{ values.submission }}">
   <input type="hidden" id="tz_offset_minutes" name="tz_offset_minutes" value="0">
+  {% set error_targets = [
+    ('pet_ids', 'report-pets'),
+    ('last_seen_location', 'last_seen_location'),
+    ('location', 'report-location'),
+    ('last_seen_at', 'last_seen_at'),
+    ('community_description', 'community-description')
+  ] %}
+  <section class="form-error report-error-summary" tabindex="-1" aria-labelledby="report-error-heading" data-report-summary{% if not errors %} hidden{% endif %}>
+    <h2 id="report-error-heading">Fix these details to publish</h2>
+    <p data-report-problem{% if not errors.get('form') %} hidden{% endif %}>{{ errors.get('form', '') }}</p>
+    <ul data-report-error-links{% if errors|length == (1 if errors.get('form') else 0) %} hidden{% endif %}>
+      {% for key, target in error_targets if errors.get(key) %}
+        <li><a href="#{{ target }}">{{ errors[key] }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
 
-  <fieldset class="form-group form-fieldset"{{ describe(errors, 'pet_ids') }}>
+  <fieldset class="form-group form-fieldset" id="report-pets" tabindex="-1"{{ describe(errors, 'pet_ids') }}>
     <legend>Pets</legend>
     <ul class="checkbox-list">
       {% for pet in pets %}
@@ -20,13 +37,21 @@
       </li>
       {% endfor %}
     </ul>
-    {{ field_error(errors, 'pet_ids') }}
+    {{ report_field_error(errors, 'pet_ids', 'report-pets') }}
   </fieldset>
 
   <div class="form-group">
-    <label for="last_seen_location">Last seen location</label>
-    <input type="text" id="last_seen_location" name="last_seen_location" value="{{ values.last_seen_location }}" required maxlength="255"{{ describe(errors, 'last_seen_location') }}>
-    {{ field_error(errors, 'last_seen_location') }}
+    <label for="last_seen_location">General last-seen area</label>
+    <input type="text" id="last_seen_location" name="last_seen_location" value="{{ values.last_seen_location }}" placeholder="Neighborhood or nearby landmark" required maxlength="120"{{ describe(errors, 'last_seen_location', 'last-seen-hint') }}>
+    <p class="hint" id="last-seen-hint">Anyone with the link can see this area.</p>
+    {{ report_field_error(errors, 'last_seen_location', 'last_seen_location') }}
+  </div>
+
+  <div class="form-group" id="report-location" role="group" tabindex="-1" aria-labelledby="report-location-title"{{ describe(errors, 'location') }}>
+    <h2 id="report-location-title">Mark the last-seen spot</h2>
+    {% set report_location = true %}
+    {% set location_help = 'Choose a spot on the map for Nearby searches. Use your location only if the pet was last seen where you are. The public page shows the general area above.' %}
+    {% include 'community/_location.html' %}
   </div>
 
   <div class="form-group">
@@ -34,40 +59,33 @@
     <div class="report-datetime">
       <input type="datetime-local" id="last_seen_at" name="last_seen_at" value="{{ values.last_seen_at }}"{{ describe(errors, 'last_seen_at') }}>
     </div>
-    {{ field_error(errors, 'last_seen_at') }}
+    {{ report_field_error(errors, 'last_seen_at', 'last_seen_at') }}
   </div>
 
   <div class="form-group">
-    <label for="notes">Notes</label>
-    <textarea id="notes" name="notes" rows="4">{{ values.notes }}</textarea>
+    <label for="community-description">Public description (optional)</label>
+    <textarea id="community-description" name="community_description" rows="3" maxlength="1000" placeholder="Anything that helps identify your pet"{{ describe(errors, 'community_description') }}>{{ values.community_description }}</textarea>
+    {{ report_field_error(errors, 'community_description', 'community-description') }}
   </div>
 
+  <details{% if values.notes %} open{% endif %}>
+    <summary>Add private notes (optional)</summary>
+    <div class="form-group">
+      <label for="notes">Private notes</label>
+      <textarea id="notes" name="notes" rows="3">{{ values.notes }}</textarea>
+    </div>
+  </details>
+
+  <p class="hint" id="publish-hint">Publishing shares your selected pets’ names, photos, and basic details, plus the general area, time, and public description. Your email, map pin, and private notes stay private.</p>
   <div class="form-actions">
-    <button type="submit" class="btn">File report</button>
+    <button type="submit" class="btn" aria-describedby="publish-hint" data-publish-button>Publish report</button>
     <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">Cancel</a>
   </div>
+  <p class="hint" role="status" data-publish-status></p>
 </form>
 {% endblock %}
 
 {% block scripts %}
-<script>
-  // getTimezoneOffset() depends on daylight-saving rules for the specific
-  // date it's called on, not "today" — compute it from the selected
-  // sighting time, not from `new Date()`, so a sighting on the other
-  // side of a DST transition still converts to the correct UTC instant.
-  (function () {
-    var lastSeenInput = document.getElementById('last_seen_at');
-    var tzField = document.getElementById('tz_offset_minutes');
-
-    function updateTzOffset() {
-      var reference = lastSeenInput.value ? new Date(lastSeenInput.value) : new Date();
-      tzField.value = reference.getTimezoneOffset();
-    }
-
-    lastSeenInput.addEventListener('change', updateTzOffset);
-    lastSeenInput.addEventListener('input', updateTzOffset);
-    lastSeenInput.closest('form').addEventListener('submit', updateTzOffset);
-    updateTzOffset();
-  })();
-</script>
+{% include 'community/_map_scripts.html' %}
+<script defer src="{{ url_for('static', filename='js/report-form.js') }}"></script>
 {% endblock %}

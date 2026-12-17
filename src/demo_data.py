@@ -81,11 +81,10 @@ def load_demo_data():
                     notes=sample["notes"],
                 )
                 if sample.get("photo"):
-                    filename = f"demo-{uuid4().hex}.png"
+                    photo = SAMPLE_FOLDER / "photos" / sample["photo"]
+                    filename = f"demo-{uuid4().hex}{photo.suffix}"
                     destination = Path(current_app.config["UPLOAD_FOLDER"]) / filename
-                    shutil.copyfile(
-                        SAMPLE_FOLDER / "photos" / sample["photo"], destination
-                    )
+                    shutil.copyfile(photo, destination)
                     copied_photos.append(destination)
                     pet.photo_path = f"uploads/{filename}"
                     pet.photo_uploaded_at = now

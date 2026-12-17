@@ -1,0 +1,24 @@
+<div data-nearby-content data-announcement="{% if errors %}Check your search details.{% elif searched %}{{ match_count }} open {{ 'report' if match_count == 1 else 'reports' }} found.{% endif %}">
+  <div class="nearby-results-header">
+    <h2 id="nearby-results-title">Open reports{% if searched and not errors %} <span class="hint">({{ match_count }})</span>{% endif %}</h2>
+    {% if posts %}<span class="hint">Closest first</span>{% endif %}
+  </div>
+  {% if posts %}
+    <div class="community-feed">
+      {% for post in posts %}
+        {% set report = post.report %}
+        {% set is_first_card = loop.first %}
+        {% include 'community/_card.html' %}
+      {% endfor %}
+      {% if has_more %}
+        <a class="btn btn-secondary load-more" data-load-more href="{{ url_for('community.feed', latitude=values.latitude, longitude=values.longitude, radius=values.radius, species=values.species, q=values.q, page=page+1, _anchor='nearby-results-title') }}">Load more reports</a>
+      {% endif %}
+    </div>
+  {% elif errors and partial %}
+    {% for message in errors.values() %}<p class="field-error">{{ message }}</p>{% endfor %}
+  {% elif searched and not errors %}
+    <p class="empty-state">No open reports match this search. Try a wider distance or a different filter.</p>
+  {% elif not errors %}
+    <p class="empty-state">Choose a search location to see open reports.</p>
+  {% endif %}
+</div>

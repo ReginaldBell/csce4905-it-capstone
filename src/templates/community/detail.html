@@ -2,19 +2,14 @@
 {% from '_forms.html' import describe, field_error %}
 {% block title %}Community report — Pet Finder{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('community.feed') }}">Back to Nearby</a></p>
-<article class="community-post">
-  {% include 'community/_report.html' %}
-  {% if report.owner_id == current_user.id %}
-  <p><a href="{{ url_for('reports.view_report', report_id=report.id) }}">Manage your report</a></p>
-  {% endif %}
-</article>
-<section id="comments">
+<p class="report-back"><a href="{{ url_for('community.feed') }}">Back to Nearby</a></p>
+{% include 'community/_report.html' %}
+<section id="comments" class="report-comments">
   <h2>Comments and sightings</h2>
   {% for comment in report.comments %}
   <article class="community-comment">
-    <p><strong>{{ comment.author.display_name or 'Neighbor' }}</strong>{% if comment.author_id == report.owner_id %} <span class="hint">Report owner</span>{% endif %}
-      <span class="hint"> · {{ comment.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</span></p>
+    <p class="comment-byline"><strong>{{ comment.author.display_name or 'Neighbor' }}</strong>{% if comment.author_id == report.owner_id %}<span class="comment-owner">Report owner</span>{% endif %}
+      <time class="hint" datetime="{{ comment.created_at.isoformat() }}Z">{{ comment.created_at.strftime('%b %d, %Y · %H:%M') }} UTC</time></p>
     <p class="community-text">{{ comment.body }}</p>
     {% if comment.author_id == current_user.id %}
     <form method="post" action="{{ url_for('community.delete_comment', report_id=report.id, comment_id=comment.id) }}">
@@ -25,7 +20,7 @@
   </article>
   {% else %}<p>No comments yet. Share a sighting or ask the owner a question.</p>{% endfor %}
   {% if report.status == 'open' %}
-  <form method="post" action="{{ url_for('community.add_comment', report_id=report.id) }}" class="stacked-form" novalidate>
+  <form method="post" action="{{ url_for('community.add_comment', report_id=report.id) }}" class="stacked-form comment-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-group">
       <label for="comment-name">Display name</label>

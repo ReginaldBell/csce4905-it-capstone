@@ -2,26 +2,60 @@
 {% from '_forms.html' import describe, field_error %}
 {% block title %}Settings — Pet Finder{% endblock %}
 {% block content %}
+<div class="settings-page">
 <h1>Settings</h1>
 
 <section aria-labelledby="preferences-title">
-  <h2 id="preferences-title" class="settings-heading">Preferences</h2>
-  <p class="hint">Saved in this browser.</p>
-  <div class="settings-list">
+  <div class="settings-section-heading">
+    <div>
+      <h2 id="preferences-title">Preferences</h2>
+      <p class="hint">Saved in this browser.</p>
+    </div>
+    <div data-preference-actions hidden>
+      <button type="button" class="btn btn-secondary" data-preference-reset>Reset preferences</button>
+    </div>
+  </div>
+  <section class="settings-panel" aria-labelledby="appearance-title">
+    <h3 id="appearance-title">Appearance</h3>
     <label class="setting-row">
       <span class="setting-text">
-        <span class="setting-title">Dark theme</span>
-        <span class="setting-support">Use a dark color scheme</span>
+        <span class="setting-title">Theme</span>
+        <span class="setting-support">Use your system theme or choose one here</span>
       </span>
-      <input type="checkbox" role="switch" data-preference="theme" data-on="dark">
+      <select data-preference="theme">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  </section>
+  <section class="settings-panel" aria-labelledby="accessibility-title">
+    <h3 id="accessibility-title">Accessibility</h3>
+    <label class="setting-row">
+      <span class="setting-title">Text size</span>
+      <select data-preference="text">
+        <option value="normal">Default</option>
+        <option value="large">Large</option>
+        <option value="extra-large">Extra large</option>
+      </select>
     </label>
     <label class="setting-row">
-      <span class="setting-text">
-        <span class="setting-title">Larger text</span>
-        <span class="setting-support">Increase text size across the app</span>
-      </span>
-      <input type="checkbox" role="switch" data-preference="text" data-on="large">
+      <span class="setting-title">Contrast</span>
+      <select data-preference="contrast">
+        <option value="system">System</option>
+        <option value="high">Increased</option>
+      </select>
     </label>
+    <label class="setting-row">
+      <span class="setting-title">Motion</span>
+      <select data-preference="motion">
+        <option value="system">System</option>
+        <option value="reduce">Reduced</option>
+      </select>
+    </label>
+  </section>
+  <section class="settings-panel" aria-labelledby="nearby-preferences-title">
+    <h3 id="nearby-preferences-title">Nearby</h3>
     <label class="setting-row">
       <span class="setting-text">
         <span class="setting-title">Search radius</span>
@@ -31,13 +65,13 @@
         {% for radius in radii %}<option value="{{ radius }}">{{ radius }} miles</option>{% endfor %}
       </select>
     </label>
-  </div>
-  <p class="field-error" role="status" data-preference-status hidden></p>
+  </section>
+  <p class="hint settings-feedback" role="status" data-preference-status></p>
   <noscript><p class="field-error">Enable JavaScript to change these preferences.</p></noscript>
 </section>
 
-<section aria-labelledby="profile-title">
-  <h2 id="profile-title" class="settings-heading">Profile</h2>
+<section class="settings-panel settings-account-panel" aria-labelledby="profile-title">
+  <h2 id="profile-title">Profile</h2>
   <form class="stacked-form" method="post" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-group">
@@ -73,12 +107,13 @@
   </form>
 </section>
 
-<section aria-labelledby="account-title">
-  <h2 id="account-title" class="settings-heading">Account</h2>
+<section class="settings-panel settings-account-panel" aria-labelledby="account-title">
+  <h2 id="account-title">Account</h2>
   <p class="setting-account">{{ current_user.email }}</p>
   <form method="post" action="{{ url_for('auth.logout') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn btn-secondary">Log out</button>
   </form>
 </section>
+</div>
 {% endblock %}

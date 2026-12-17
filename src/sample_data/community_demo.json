@@ -22,7 +22,7 @@
           "breed": "Tabby",
           "birth_date": "2018-03-15",
           "notes": "Private demo notes for Peanut; never included in community cards.",
-          "photo": "cat.png"
+          "photo": "cat.jpg"
         },
         {
           "name": "Sprout",
@@ -43,7 +43,7 @@
           "breed": "Domestic shorthair",
           "birth_date": "2019-02-15",
           "notes": "Private demo notes for Mochi; never included in community cards.",
-          "photo": "cat.png"
+          "photo": "cat.jpg"
         },
         {
           "name": "Kiwi",
@@ -51,7 +51,7 @@
           "breed": "Parakeet",
           "birth_date": "2019-03-15",
           "notes": "Private demo notes for Kiwi; never included in community cards.",
-          "photo": "bird.png"
+          "photo": "bird.jpg"
         }
       ]
     },
@@ -65,7 +65,7 @@
           "breed": "Labrador mix",
           "birth_date": "2020-02-15",
           "notes": "Private demo notes for Scout; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         },
         {
           "name": "Clover",
@@ -93,7 +93,7 @@
           "breed": null,
           "birth_date": "2021-03-15",
           "notes": "Private demo notes for Olive; never included in community cards.",
-          "photo": "cat.png"
+          "photo": "cat.jpg"
         }
       ]
     },
@@ -107,7 +107,7 @@
           "breed": "Cockatiel",
           "birth_date": "2022-02-15",
           "notes": "Private demo notes for Wren; never included in community cards.",
-          "photo": "bird.png"
+          "photo": "bird.jpg"
         },
         {
           "name": "Hazel",
@@ -128,7 +128,7 @@
           "breed": null,
           "birth_date": "2023-02-15",
           "notes": "Private demo notes for Biscuit; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         },
         {
           "name": "Pepper",
@@ -156,7 +156,7 @@
           "breed": "Poodle mix",
           "birth_date": "2018-03-15",
           "notes": "Private demo notes for Coco; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         }
       ]
     },
@@ -177,7 +177,7 @@
           "breed": "Terrier mix",
           "birth_date": "2019-03-15",
           "notes": "Private demo notes for Otis; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         }
       ]
     },
@@ -191,7 +191,7 @@
           "breed": "Border collie",
           "birth_date": "2020-02-15",
           "notes": "Private demo notes for River; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         },
         {
           "name": "Miso",
@@ -232,7 +232,7 @@
           "breed": "Golden retriever",
           "birth_date": "2022-02-15",
           "notes": "Private demo notes for Finn; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         },
         {
           "name": "Nori",
@@ -240,7 +240,7 @@
           "breed": "Domestic longhair",
           "birth_date": "2022-03-15",
           "notes": "Private demo notes for Nori; never included in community cards.",
-          "photo": "cat.png"
+          "photo": "cat.jpg"
         }
       ]
     },
@@ -254,7 +254,7 @@
           "breed": "Spaniel mix",
           "birth_date": "2023-02-15",
           "notes": "Private demo notes for Willow; never included in community cards.",
-          "photo": "dog.png"
+          "photo": "dog.jpg"
         },
         {
           "name": "Fern",

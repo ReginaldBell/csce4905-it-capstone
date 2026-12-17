@@ -54,6 +54,10 @@ columns. `flask upgrade-community` adds the nearby-feed columns to an older data
 keeps existing records, and is safe to run again. For Sprint 3, it also adds `users.full_name`, `users.phone`, and
 `users.session_version`. The database uses a named volume;
 photos live in `src/static/uploads/`.
+For Sprint 4, run `flask upgrade-community` before starting the updated app against
+an existing database. It adds the public report link field to existing records.
+Rebuild the image to install the photo processing dependency.
+
 See the [maintenance manual](docs/4-transition/maintenance-manual.md) before changing
 the environment. The supplied Compose configuration is for local development.
 
@@ -90,7 +94,8 @@ docker compose -p petfinder-qa -f infra/docker-compose.yml -f infra/docker-compo
 ```
 
 Open [the QA login page](http://127.0.0.1:5001/login) and use a demo login printed by the
-seed command. The QA stack has its own database and photo volumes. Rebuild it after source
+seed command. See the [demo photo credits](src/sample_data/photos/CREDITS.md).
+The QA stack has its own database and photo volumes. Rebuild it after source
 changes. To stop it and keep its test records:
 
 ```bash

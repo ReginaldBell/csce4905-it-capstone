@@ -1,28 +1,32 @@
-<article class="community-post">
-  <div class="community-card-header">
-    <span class="hint">{{ report.owner.display_name or 'Pet owner' }} · {{ report.shared_at.strftime('%b %d, %Y') if report.shared_at else '' }}</span>
-    <span class="status-badge status-open">Open</span>
+{% from '_icons.html' import icon %}
+{% set cover = report.pets | selectattr('photo_path') | first %}
+<article class="community-post report-card" data-report-card>
+  <div class="report-card-photo">
+    {% if cover %}
+    <img src="{{ url_for('community.report_thumbnail', report_id=report.id, pet_id=cover.id) }}" alt="Photo of {{ cover.name }}" width="640" height="400"{% if is_first_card %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">
+    {% else %}
+    <div class="report-card-no-photo">{{ icon('paw', 30) }}<span>No photo</span></div>
+    {% endif %}
+    <span class="status-badge status-open">Missing</span>
   </div>
-  <div class="community-card-body">
-    <div>
-      <h3><a href="{{ url_for('community.view_post', report_id=report.id) }}">{{ report.pets | map(attribute='name') | join(', ') }}</a></h3>
+  <div class="report-card-details">
+    <h3><a href="{{ url_for('community.view_post', report_id=report.id) }}">{{ report.pets | map(attribute='name') | join(', ') }}</a></h3>
+    <div class="report-card-pets">
       {% for pet in report.pets %}
-      <p class="community-card-pet">{{ pet.name }} · {{ pet.species }}{% if pet.breed %} · {{ pet.breed }}{% endif %}</p>
-      {% endfor %}
-      <p class="community-card-area"><strong>Last seen near:</strong> {{ report.community_area }} · {{ '%.1f'|format(post.distance) }} miles away</p>
-      {% if report.last_seen_at %}<p class="hint">Last seen {{ report.last_seen_at.strftime('%b %d, %Y, %H:%M') }} UTC</p>{% endif %}
-    </div>
-    <div class="community-card-thumbnails">
-      {% for pet in report.pets %}
-      {% if pet.photo_path %}
-      <img class="community-thumbnail" src="{{ url_for('static', filename=pet.photo_path) }}" alt="Photo of {{ pet.name }}" loading="lazy">
-      {% else %}<span class="community-thumbnail no-photo">No photo</span>{% endif %}
+      <p class="community-card-pet">{% if report.pets | length > 1 %}{{ pet.name }} · {% endif %}{{ pet.species }}{% if pet.breed %} · {{ pet.breed }}{% endif %}</p>
       {% endfor %}
     </div>
-  </div>
-  <p class="community-text">{{ report.community_description }}</p>
-  <div class="community-card-footer">
-    <a href="{{ url_for('community.view_post', report_id=report.id) }}">View post and comments</a>
-    <span class="hint">{{ report.comments|length }} {{ 'comment' if report.comments|length == 1 else 'comments' }}</span>
+    <div class="report-card-location">
+      {{ icon('location', 18) }}
+      <div>
+        <p><strong>{{ report.community_area }}</strong> <span class="hint">· {{ '%.1f'|format(post.distance) }} mi away</span></p>
+        {% if report.last_seen_at %}<p class="hint">Last seen <time datetime="{{ report.last_seen_at.isoformat() }}Z">{{ report.last_seen_at.strftime('%b %d, %Y · %H:%M') }} UTC</time></p>{% endif %}
+      </div>
+    </div>
+    {% if report.community_description %}<p class="community-text">{{ report.community_description }}</p>{% endif %}
+    <div class="community-card-footer">
+      <span class="hint">{{ report.owner.display_name or 'Pet owner' }}</span>
+      <a href="{{ url_for('community.view_post', report_id=report.id, _anchor='comments') }}">{{ post.comment_count }} {{ 'comment' if post.comment_count == 1 else 'comments' }}</a>
+    </div>
   </div>
 </article>

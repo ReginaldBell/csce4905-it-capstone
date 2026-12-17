@@ -100,23 +100,32 @@ class FormErrorTests(Sprint3TestCase):
         first = self.seed_pet(name="Selected Pet")
         second = self.seed_pet(name="Unselected Pet")
         values = {"last_seen_location": "", "last_seen_at": "2026-01-02T03:04",
-                  "tz_offset_minutes": "0", "notes": "Kept report note", "pet_ids": [str(first)]}
+                  "tz_offset_minutes": "0", "notes": "Kept report note", "pet_ids": [str(first)],
+                  "submission": self.control_value(self.owner.get("/reports/new"), "submission"),
+                  "latitude": "", "longitude": "-97.13",
+                  "community_description": "Blue collar"}
         response = self.post(self.owner, "/reports/new", values)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.report_count(), 0)
         self.assert_field_error(response, "last_seen_location")
+        self.assertIn(b'id="location-error"', response.data)
+        self.assertIn(b"Fix these details to publish", response.data)
+        self.assertIn(b'href="#report-location"', response.data)
+        self.assertIn(b'href="#last_seen_location"', response.data)
         self.assertEqual(self.control_value(response, "notes"), "Kept report note")
+        self.assertEqual(self.control_value(response, "community_description"), "Blue collar")
         self.assertEqual(self.control_value(response, "last_seen_at"), "2026-01-02T03:04")
         checked = {c["attrs"]["value"] for c in parse_page(response).named("pet_ids")
                    if "checked" in c["attrs"]}
         self.assertEqual(checked, {str(first)})
         self.assertNotIn(str(second), checked)
         corrected = self.post(self.owner, "/reports/new",
-                              {**values, "last_seen_location": "Synthetic Park"})
+                              {**values, "last_seen_location": "Synthetic Park", "latitude": "33.21"})
         self.assertEqual(corrected.status_code, 302)
         with self.app.app_context():
             report = Report.query.one()
             self.assertEqual(report.notes, "Kept report note")
+            self.assertTrue(report.is_shared)
             self.assertEqual([link.pet_id for link in report.report_pets], [first])
 
     def test_tc_605_report_without_pet_identifies_pet_field(self):

@@ -13,7 +13,10 @@
 <body{% if current_user.is_authenticated %} class="has-nav"{% endif %}>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
-    <a class="brand" href="{{ url_for('community.feed') if current_user.is_authenticated else url_for('auth.login') }}">{{ icon('pets') }}Pet Finder</a>
+    <a class="brand" href="{{ url_for('community.feed') if current_user.is_authenticated else url_for('auth.login') }}">
+      <span class="brand-mark">{{ icon('pets', 20) }}</span>
+      <span>Pet Finder</span>
+    </a>
     <div class="site-nav">
       {% if current_user.is_authenticated %}
         <span class="user-email">{{ current_user.email }}</span>
@@ -33,13 +36,13 @@
   <nav class="nav-bar" aria-label="Main">
     {% for key, endpoint, label, icon_name in [
       ('community', 'community.feed', 'Nearby', 'home'),
-      ('pets', 'pets.list_pets', 'My Pets', 'pets'),
+      ('pets', 'pets.list_pets', 'My Pets', 'paw'),
       ('reports', 'reports.list_reports', 'Reports', 'report'),
       ('contacts', 'contacts.list_contacts', 'Contacts', 'call'),
       ('settings', 'settings.view_settings', 'Settings', 'settings')
     ] %}
     <a class="nav-item" href="{{ url_for(endpoint) }}"{% if section == key %} aria-current="page"{% endif %}>
-      <span class="nav-indicator">{{ icon(icon_name) }}</span>
+      <span class="nav-indicator">{{ icon(icon_name, 21) }}</span>
       <span>{{ label }}</span>
     </a>
     {% endfor %}

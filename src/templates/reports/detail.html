@@ -6,6 +6,24 @@
   <span class="status-badge status-{{ report.status }}">{{ report.status }}</span>
 </div>
 
+{% if report.public_token and report.is_shared and report.status == 'open' and report.pets %}
+<section class="report-share-panel" aria-labelledby="public-link-heading">
+  <h2 id="public-link-heading">Share your report</h2>
+  <p>Send the link to neighbors, groomers, or pet daycares. Anyone with the link can open it.</p>
+  <div class="form-actions">
+    <a class="btn btn-secondary" id="public-report-link" href="{{ url_for('community.public_report', token=report.public_token) }}">View public report</a>
+    <span id="copy-report-control" hidden><button class="btn" id="copy-report-link" type="button">Copy public link</button></span>
+  </div>
+  <div id="public-link-fallback" hidden>
+    <div class="form-group">
+      <label for="public-link-value">Public report link</label>
+      <input id="public-link-value" type="text" readonly>
+    </div>
+  </div>
+  <p class="hint" id="public-link-status" role="status"></p>
+</section>
+{% endif %}
+
 <dl class="pet-details">
   <dt>Pets</dt>
   <dd>
@@ -69,4 +87,9 @@
 {% endif %}
 
 <p><a href="{{ url_for('reports.list_reports') }}">&larr; Back to reports</a></p>
+{% endblock %}
+{% block scripts %}
+{% if report.public_token and report.is_shared and report.status == 'open' and report.pets %}
+<script src="{{ url_for('static', filename='js/copy-report-link.js') }}"></script>
+{% endif %}
 {% endblock %}

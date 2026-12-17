@@ -12,6 +12,10 @@
   {%- if errors.get(key) %}<p class="field-error" id="{{ key }}-error">{{ errors[key] }}</p>{% endif -%}
 {%- endmacro %}
 
+{% macro report_field_error(errors, key, target) -%}
+  <p class="field-error" id="{{ key }}-error" data-report-error="{{ key }}" data-error-target="{{ target }}"{% if not errors.get(key) %} hidden{% endif %}>{{ errors.get(key, '') }}</p>
+{%- endmacro %}
+
 {% macro form_error(errors) -%}
   {%- if errors.get('form') %}<p class="form-error" id="form-error" role="alert">{{ errors['form'] }}</p>{% endif -%}
 {%- endmacro %}

@@ -1,63 +1,79 @@
-// Loaded in <head> so the saved theme applies before the first paint.
+// Apply display preferences before the first paint.
 (function () {
-  var root = document.documentElement;
-  var defaults = { theme: 'light', text: 'normal', radius: '10' };
-
-  function read(key) {
+  const root = document.documentElement;
+  const choices = {
+    theme: ['system', 'light', 'dark'],
+    text: ['normal', 'large', 'extra-large'],
+    contrast: ['system', 'high'],
+    motion: ['system', 'reduce'],
+    radius: ['10', '5', '25', '50']
+  };
+  const preferences = {};
+  for (const key of Object.keys(choices)) {
     try {
-      return window.localStorage.getItem('petfinder.' + key) || defaults[key];
-    } catch (error) {
-      return defaults[key];
+      const saved = window.localStorage.getItem('petfinder.' + key);
+      if (choices[key].includes(saved)) preferences[key] = saved;
+    } catch {
+      // Browser storage is optional.
     }
+    preferences[key] ||= choices[key][0];
   }
 
-  function write(key, value) {
-    try {
-      window.localStorage.setItem('petfinder.' + key, value);
-      return true;
-    } catch (error) {
-      return false;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const highContrast = window.matchMedia('(prefers-contrast: more)');
+  function applyDisplay() {
+    root.dataset.theme = preferences.theme === 'system'
+      ? (dark.matches ? 'dark' : 'light') : preferences.theme;
+    root.dataset.text = preferences.text;
+    root.dataset.contrast = preferences.contrast === 'high' || highContrast.matches
+      ? 'high' : 'normal';
+    root.dataset.motion = preferences.motion;
+  }
+  applyDisplay();
+  for (const media of [dark, highContrast]) {
+    if (media.addEventListener) media.addEventListener('change', applyDisplay);
+    else media.addListener(applyDisplay);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const controls = document.querySelectorAll('[data-preference]');
+    const status = document.querySelector('[data-preference-status]');
+    const reset = document.querySelector('[data-preference-reset]');
+    if (reset) {
+      reset.closest('[data-preference-actions]').hidden = false;
+      reset.addEventListener('click', () => {
+        let saved = true;
+        for (const control of controls) {
+          const key = control.dataset.preference;
+          preferences[key] = choices[key][0];
+          control.value = preferences[key];
+          try {
+            window.localStorage.removeItem('petfinder.' + key);
+          } catch {
+            saved = false;
+          }
+        }
+        applyDisplay();
+        status.textContent = saved ? 'Preferences reset.' : 'Preferences reset for this page.';
+      });
     }
-  }
-
-  function applyDisplay(key, value) {
-    if (key === 'theme') root.dataset.theme = value;
-    if (key === 'text') root.dataset.text = value;
-  }
-
-  applyDisplay('theme', read('theme'));
-  applyDisplay('text', read('text'));
-
-  document.addEventListener('DOMContentLoaded', function () {
-    var status = document.querySelector('[data-preference-status]');
-
-    document.querySelectorAll('[data-preference]').forEach(function (control) {
-      var key = control.dataset.preference;
-      if (control.type === 'checkbox') {
-        control.checked = read(key) === control.dataset.on;
-      } else {
-        control.value = read(key);
-      }
-      control.addEventListener('change', function () {
-        var value = control.type === 'checkbox'
-          ? (control.checked ? control.dataset.on : defaults[key])
-          : control.value;
-        applyDisplay(key, value);
-        var saved = write(key, value);
-        if (status) {
-          status.hidden = saved;
-          status.textContent = saved ? '' : 'This browser blocked saving, so the change lasts only for this page.';
+    for (const control of controls) {
+      const key = control.dataset.preference;
+      control.value = preferences[key];
+      control.addEventListener('change', () => {
+        preferences[key] = control.value;
+        applyDisplay();
+        try {
+          window.localStorage.setItem('petfinder.' + key, control.value);
+          status.textContent = 'Preference saved.';
+        } catch {
+          status.textContent = 'This browser blocked saving. The preference applies to this page.';
         }
       });
-    });
-
-    // A URL with search values keeps the distance the user searched with.
-    var feedRadius = document.getElementById('radius');
-    if (feedRadius && !window.location.search) {
-      var radius = read('radius');
-      if (Array.prototype.some.call(feedRadius.options, function (option) { return option.value === radius; })) {
-        feedRadius.value = radius;
-      }
     }
+
+    // A link to an existing search keeps the distance in its URL.
+    const feedRadius = document.getElementById('radius');
+    if (feedRadius && !window.location.search) feedRadius.value = preferences.radius;
   });
 })();
