@@ -38,7 +38,8 @@
   --color-error-text: var(--md-on-error-container);
   --radius: 14px;
 
-  --app-bar-height: 65px;
+  --brand-logo-height: clamp(88px, 16vw, 108px);
+  --app-bar-height: calc(var(--brand-logo-height) + 16px);
   --nav-bar-height: 65px;
   --nav-rail-width: 208px;
 }
@@ -137,26 +138,20 @@ h1, h2, .hint { overflow-wrap: anywhere; }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  min-height: 48px;
-  min-width: 0;
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.028em;
-  line-height: 1.15;
+  padding-block: 7px;
 }
 
-.brand > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.brand-logo {
+  display: block;
+  width: auto;
+  height: var(--brand-logo-height);
+}
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 10px;
-  background: var(--md-primary);
-  color: var(--md-on-primary);
+.brand-logo-dark { display: none; }
+
+@media screen {
+  html[data-theme="dark"] .brand-logo-light { display: none; }
+  html[data-theme="dark"] .brand-logo-dark { display: block; }
 }
 
 .site-nav { gap: 0.25rem; width: auto; flex-wrap: nowrap; }

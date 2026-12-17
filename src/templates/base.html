@@ -13,9 +13,9 @@
 <body{% if current_user.is_authenticated %} class="has-nav"{% endif %}>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
-    <a class="brand" href="{{ url_for('community.feed') if current_user.is_authenticated else url_for('auth.login') }}">
-      <span class="brand-mark">{{ icon('pets', 20) }}</span>
-      <span>Pet Finder</span>
+    <a class="brand" href="{{ url_for('community.feed') if current_user.is_authenticated else url_for('auth.login') }}" aria-label="Pet Finder">
+      <img class="brand-logo brand-logo-light" src="{{ url_for('static', filename='images/pet-finder-logo.png') }}" width="288" height="360" alt="">
+      <img class="brand-logo brand-logo-dark" src="{{ url_for('static', filename='images/pet-finder-logo-dark.png') }}" width="288" height="360" alt="">
     </a>
     <div class="site-nav">
       {% if current_user.is_authenticated %}
